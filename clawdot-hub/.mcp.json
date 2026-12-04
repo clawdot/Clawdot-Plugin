@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "clawdot-task": {
-      "type": "http",
-      "url": "https://hub.clawdot.net/mcp/task"
-    }
-  }
-}

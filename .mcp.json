@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "clawdot-task": {
+      "type": "http",
+      "url": "https://hub.clawdot.net/mcp/task"
+    },
+    "clawdot-perks": {
+      "type": "http",
+      "url": "https://hub.clawdot.net/mcp/perks"
+    },
+    "clawdot-travel": {
+      "type": "http",
+      "url": "https://hub.clawdot.net/mcp/travel"
+    }
+  }
+}
