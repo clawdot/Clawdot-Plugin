@@ -1,24 +1,33 @@
-# ClawDot Hub · 通用 Skill 包 + Claude Code 插件
+# Clawdot 虾点 · 本地生活能力
 
-点外卖、叫跑腿、买日用百货、买超市便利店水果鲜花药店的东西、领免费优惠券，也能选品比价、查机票火车票酒店景点。
+虾点给 AI 助手、智能终端和自有 App 提供的一套本地生活能力。你的用户在对话里说一句话，AI 就能替他点外卖、叫跑腿、买东西、领优惠券，也能比价选品、查机票火车票酒店。整个过程从授权、挑选、算价、确认到下单、跟单都在对话里完成。
 
-本仓库根目录就是插件本体，里面分两层：
+本仓库是这套能力的**通用 Skill 包**（`skills/`，任何支持 skill 的 AI 客户端都能读）外加一层 **Claude Code 插件壳**（`.claude-plugin/`、`.mcp.json`）。开发者平台：[hub.clawdot.net](https://hub.clawdot.net)。
 
-- **`skills/`**：七份通用说明书，不绑任何客户端，别的客户端直接读这个目录。
-- **`.claude-plugin/` 与 `.mcp.json`**：Claude Code 插件那一层壳，只给 Claude Code 用。
+## 能做什么
 
-```
-.claude-plugin/plugin.json        插件清单（Claude Code）
-.claude-plugin/marketplace.json   市场清单（Claude Code），插件源指向本仓库根目录
-.mcp.json                         远程 MCP server（Claude Code），三个
-skills/local-life-food/           外卖
-skills/local-life-errand/         跑腿
-skills/local-life-retail/         日用百货
-skills/local-life-instant/        超市、便利店、水果、鲜花、药店
-skills/local-life-benefits/       免费优惠券
-skills/clawdot-perks/             选品、比价、值不值得买
-skills/clawdot-travel/            机票、火车票、酒店、景点
-```
+| 能力 | 用户可以说 | 能办到哪一步 |
+|---|---|---|
+| 外卖 | 「饿了，来份麻辣烫」「帮我点杯咖啡」 | 搜店挑菜、用券算价，确认后下单，之后查进度、看配送 |
+| 跑腿 | 「帮我把钥匙送到公司」「跑腿到哪了」 | 定取送地址、询价挑运力，确认后下单，可预约、加小费、取消 |
+| 日用百货 | 「买两包抽纸」 | 搜商品挑规格，确认后建收款单、用户自己付款，能查物流、退货退款 |
+| 即时零售 | 「楼下便利店买瓶水」「附近药店买退烧药」 | 超市、便利店、水果、鲜花、药店，找店找货、确认后下单 |
+| 领券 | 「有没有免费的外卖券」 | 选券、核对后领取，券发到用户自己的外卖账号 |
+| 比价导购 | 「这个耳机哪里买便宜」「这个值得买吗」 | 选品、在淘宝天猫、京东、唯品会之间比价、看历史价、给购买建议和下单链接，**只查不下单** |
+| 出行查询 | 「下周五上海到北京的高铁」「西湖边的酒店」 | 查机票、火车票、酒店、景点，问行程建议，给预订链接，**只查不预订** |
+
+## 一单怎么走
+
+以点外卖为例，其他能力的流程相同：
+
+1. **连上**：第一次使用时，在客户端里连上虾点。浏览器会打开连接页，登录（或注册）开发者账号，选一个专用 agent。这一步不填手机号、不填任何 Key。
+2. **授权**：用户第一次用到某项能力时，AI 会发来一条授权链接（外卖、跑腿这类会先在对话里问一次手机号）。用户在页面上完成授权后，回到对话说一声，AI 就接着往下办。
+3. **说需求**：用户说想要什么，AI 搜索并给出候选，用户挑选。说不清的地方，AI 只问一句。
+4. **看确认页**：下单前，AI 按真实价格出一张确认页，列明店铺、商品、地址和金额。
+5. **用户点头才下单**：只有用户看过确认页、明确说「下单」才会下单。带问号的、离题的回复都不算同意。
+6. **跟单**：下单后可以查进度、看骑手位置。跑腿可以取消，日用百货可以退货退款。结果不明时，AI 先查单，不会重复下单。
+
+比价导购和出行查询只做到第 3 步：给出价格和链接，由用户自己打开去买、去订。
 
 ## 在 Claude Code 里装
 
@@ -27,44 +36,27 @@ skills/clawdot-travel/            机票、火车票、酒店、景点
 /plugin install clawdot-hub@clawdot
 ```
 
-**登录授权即用，不用手填 API Key。** 装上不等于连上：首次用到时服务端回 401，Claude Code 把 server 标成「需要授权」，
-打开 `/mcp` 面板，对下面三个 server 各跟着浏览器走一遍连接（登录或注册开发者账号 → 选一个专用 agent，或新建一个；这一步不填手机号）。
+装好后打开 `/mcp` 面板，对下面三个连接各授权一次：
 
-| server | 地址 | 管什么 |
+| 连接 | 地址 | 管什么 |
 |---|---|---|
 | `clawdot-task` | `https://hub.clawdot.net/mcp/task` | 外卖、跑腿、日用百货、即时零售、领券 |
-| `clawdot-perks` | `https://hub.clawdot.net/mcp/perks` | 选品、比价、购买建议（只查不下单） |
-| `clawdot-travel` | `https://hub.clawdot.net/mcp/travel` | 机票、火车票、酒店、景点（只查不预订） |
+| `clawdot-perks` | `https://hub.clawdot.net/mcp/perks` | 比价导购 |
+| `clawdot-travel` | `https://hub.clawdot.net/mcp/travel` | 出行查询 |
 
-连上之后，第一次用到需要授权的能力时，AI 会先在对话里问你的手机号，再给你一条授权链接：打开，用同一个手机号完成授权，回到对话说一声就接着办。
-比价与出行共用一次授权，已经有有效官方授权的用户不用再验证一次。连接一次，票 1 小时有效、自动续期。
-一个专用 agent 对应一个手机号，要换手机号就重新连接、新建一个专用 agent（免费档最多 3 个 agent，注册时送 1 个，还能建 2 个专用的）。
+从 0.5.x 升级：执行 `/plugin update clawdot-hub@clawdot`，然后**开一个新会话**（旧会话看不到新增的两个连接），并在 `/mcp` 里给新增的两个连接各授权一次。
+同一个 Claude Code 里，同一个地址只留一个连接。手动加过的连接，用 `claude mcp list` 查看，用 `claude mcp remove <名字>` 删掉。
 
-只要连接、不要说明书：
+## 在其他客户端里用
 
-```bash
-claude mcp add --transport http clawdot-task https://hub.clawdot.net/mcp/task
-```
+Codex、Cursor、Gemini CLI、OpenClaw 等客户端：
 
-同一个 Claude Code 里只留一个连接。手动加过别的名字或地址的，先删掉：`claude mcp list` 看一眼，`claude mcp remove <名字>` 掉。
+1. 把 `skills/` 下要用的目录放进客户端的 skill 目录。每个目录里有一份 `SKILL.md`，是给 AI 看的说明书。
+2. 在客户端里添加远程 MCP 连接，地址见上表（外卖、跑腿、日用百货、即时零售、领券的 `SKILL.md` 里，「先连上任务接口」一节也写了怎么连）。
+3. 连接时会打开连接页，登录开发者账号、选专用 agent，回到客户端就连上了。
 
-### 从 0.5.x 升级
+没有浏览器的设备、服务端对服务端接入，以及 WorkBuddy、TeleAgent 这类连接器市场用的现成包，都在 [hub.clawdot.net](https://hub.clawdot.net) 的接入页和下载页。
 
-`/plugin update clawdot-hub@clawdot`，然后**开一个新会话**（工具列表按会话缓存，旧会话拿不到新增的比价、出行两个 server）。
-装插件的命令没有变，插件名 `clawdot-hub`、市场名 `clawdot` 照旧。新增的两个 server 要在 `/mcp` 里各授权一次。
+## 说明书是生成物，请勿直接修改
 
-## 其他客户端怎么用
-
-Codex、Cursor、Gemini CLI、OpenClaw 这类客户端，读本仓库根目录的 `skills/` 就行（按各自客户端放 skill 的位置拷过去，或直接指向这个目录），然后给它添加远程 MCP 连接：
-
-1. 把 `skills/` 下要用的目录放进客户端的 skill 目录，每个目录里有一份 `SKILL.md`。
-2. 添加远程 MCP。外卖、跑腿、日用百货、即时零售、领券这五份，`SKILL.md` 里「先连上任务接口」一节写了怎么连；比价、出行两份没有这一节，直接用上面表里的地址。各客户端在哪里添加远程 MCP、选哪种传输方式，看客户端自己的说明。
-3. 连接时会打开连接页：登录（或注册）开发者账号，选一个专用 agent，回到客户端就连上了；之后第一次用到需要授权的能力，AI 会先问手机号、再给授权链接。
-4. 客户端打不开浏览器的（自建 agent、没有屏幕的设备），或自己服务端对服务端接入：见 [hub.clawdot.net](https://hub.clawdot.net) 的接入页。
-
-另有现成的整包：WorkBuddy、TeleAgent 这类连接器市场用连接器包，不支持 MCP 的客户端用能力包，都在 [hub.clawdot.net](https://hub.clawdot.net) 的下载页。
-
-## 说明书是生成物，别直接改
-
-`skills/` 下的七份和 `.mcp.json` 都是**生成物**：真源在我们内部仓（共用规则只写一份，按能力拼出各份说明书；`.mcp.json` 的地址取自各连接器包），
-由脚本生成、同步，门禁校验两边逐字节一致。**所以别直接在这里改** —— 下次发布会被覆盖掉。有问题提 issue。
+`skills/` 和 `.mcp.json` 由我们内部的真源生成，下次发布会覆盖本仓库里的改动。有问题请提 issue，或登录 [hub.clawdot.net](https://hub.clawdot.net) 在「问题反馈」里提交。
