@@ -3,7 +3,7 @@ name: local-life-retail
 description: 用户要买日用百货（零售）时用，还没连上任务接口也用（正文开头讲怎么先帮用户连上）。讲每一单怎么走、什么算同意下单、一笔只买一个规格、下单前改主意怎么回退、两单怎么确认、用户说付好了怎么办、金额变了怎么办、地址和手机号怎么说、退货退款怎么办。触发：买纸巾 / 买洗衣液 / 帮我买个 X（日用品、百货）/ 我买的东西到哪了 / 要退货、退款。
 description_zh: 登录就能用：搜商品、挑规格，按真实价格出确认页，你点头才建收款单、由你自己付款；能查付款和物流，也能退货退款。
 description_en: "Sign in and buy daily essentials: search products and pick a spec, see the real price on a confirmation page; a payment link is created only after you confirm, and you pay it yourself; track payment and shipping, or request a refund."
-version: 0.2.9
+version: 0.2.11
 author: ClawDot
 ---
 
@@ -70,6 +70,11 @@ author: ClawDot
 
 ## 7. 退货退款
 
+- 一个 task 办一张售后单（一张收款单里的一个订单行），新开一个 task 来办：先带收款单号 `out_trade_no`（`retail_fulfillment` 查到的那个）调 `retail_aftersale` · `locate`，一单有好几行时再带 `line` 选是哪一行。
+- 申请退款：`retail_aftersale` · `prepare` 的 `kind` 填 `refund`，先不带 `reason` 看最多可退多少和有哪些原因，请用户挑原因，再带上 `reason`（标了「要说明」的原因还要带 `reason_text`）调一次，出退款确认页；用户同意后，用确认页那一项的 `ref` 当 `confirm_ref` 调 `retail_refund_apply` 真申请。
+- 回传退货运单（售后进到待买家寄回以后）：`prepare` 的 `kind` 填 `return`，带 `carrier`（只能从摆出的快递公司里选）和 `invoice_no`（用户给的运单号），出确认页；用户核对过快递公司和运单号、同意后，调 `retail_refund_return` 真回传。
+- 撤销售后（还在待商家处理、待买家寄回、待商家收货时才能撤）：`prepare` 的 `kind` 填 `cancel`，出确认页；讲明撤了钱就不退，用户同意后调 `retail_refund_cancel` 真撤销。
+- 三个确认工具都不可逆：`retail_refund_apply`、`retail_refund_return`、`retail_refund_cancel` 的 `confirm_ref` 都只能用一次；换一种 `kind` 重新 `prepare`，旧的确认页就作废。提交结果不明时不要重调，照 `next_action` 调 `retail_aftersale` · `reconcile` 只读核对。
 - 退款说明、退货运单号只用用户自己说的：要求写说明的原因，请用户说一句，原样带上，不替用户写、不改写；运单号要用户给的真实单号。
 - 申请退款、回传运单、撤销售后都和下单一样，先出确认页、等用户同意再提交；撤销前先讲明撤了钱不退。
 - 进度以 `retail_aftersale` · `progress` 查到的为准：审核通过不等于钱到账，到账了才说退了多少。
@@ -80,6 +85,33 @@ author: ClawDot
 - 两单就说两单（「纸巾一单、洗衣液一单，分开付」），不要说成一单，也不要只报一个合计让用户以为只付一次。
 - 金额只用确认页上的实付，不自己估。解释费用时按返回的商品原价、优惠、打包费、配送费逐项说明，折后商品额另标口径，不重复扣优惠。商品单价按对应商品行金额和实际数量核对；只有用户问含费用的均摊时才折算，写清总额与分摊数量，核对算式与结果一致，不能把均摊价说成商品单价。
 
-## 9. 用户的记忆
+## 9. 出错了怎么办
+
+- 被拒时返回里有 error 码和一句 message，多半还带 `next_action`：有 `next_action` 就照它走。message 是给你看的，不原样念给用户，用自己的话说清现在怎么了、接下来怎么办。按码办：
+
+| error 码 | 怎么回事 | 怎么跟用户说、能不能重试 |
+|---|---|---|
+| consent_required | 这位用户还没做、或者已经失效了下单用的授权 | 不是用户做错了什么：照返回走 `retail_authorize` 的 `start`，授权完用原来的参数再调一次 |
+| not_enabled | 这个接入还没开通这项服务 | 如实说这里暂时办不了这项服务；不引导用户授权，不重试 |
+| upstream_error | 服务方这次没办成，或者暂时不通 | 查询可以稍等再试一次，还不行就如实说暂时查不到，不编结果；下单、取消、退款这类提交，照 `next_action` 先查单再决定，不直接重调。message 说要在客户端里重新连接的，是连接失效了，请用户重新连接一次；说要联系平台的，是接入方的凭据失效了，请用户联系接入方 |
+| insufficient_balance | 接入方的积分不够，新的 task 开不了，已有的 task 照常能用 | 跟用户说现在暂时办不了，不反复重试 |
+| task_not_found | `task_id` 抄错了，或者不是这个用户的 | 从最近一次返回里逐字复制 `task_id` 再调；不换着 id 乱试 |
+| busy | 这个 task 上一个调用还没完 | 等一下，调 `get_task` 看它走到哪；不同时重复调 |
+| task_closed | 这个 task 已经办完或结束了，不能再改 | 照 `next_action` 新开 task（`create_task`）或另开一版（`fork_task`） |
+| step_out_of_order、ref_not_offered、invalid_argument、confirm_ref_invalid | 还没走到这一步、`ref` 不是这次摆出来的、参数不对、确认凭证过期或用过了 | 是你这边调错了，不用跟用户提：照 `next_action` 补上前面那一步，或者重新拉候选、重新出确认页 |
+| amount_over_limit、amount_unknown、cancel_fee_changed | 金额和确认时不一样了，或者算不出来；单没下、也没取消 | 重新出确认页，把新的金额讲给用户，等用户对新金额点头再提交 |
+| order_not_found | 用这个账号查不到这一单 | 先列出最近的单，跟用户核对单号 |
+| order_occupied | 这一单正在另一个 task 里办 | 返回带了那个 task 的 id，就到那个 task 里办 |
+
+- 提交（下单、取消、退款这类）回来 `next_action.type` 是 `external_reconciliation`：结果不明，不知道到底办成没有。跟用户说正在核对，照它去核对，不重新提交，免得重复下单或扣款。
+- 同一个错误连着出两次，就停下来如实告诉用户现在办不了，不要一直重试。
+
+### 连接失效
+
+- 这组工具靠客户端里的一条远程连接接到虾点。连接的授权过期或被撤销以后，工具会调不通，或者返回说要在客户端里重新连接（比如这个连接用的 agent 删掉了、换了密钥）。这时请用户打开客户端的「应用连接」（各客户端叫法不一，就是添加远程 MCP 连接的那个地方），找到虾点这条连接重新连接一次：会再打开连接页，登录开发者账号、选专用 agent，回到客户端就好了。
+- 连接授权和第一次下单前的用户授权不是一回事：连接授权管这个客户端能不能连上虾点，失效了到客户端的「应用连接」里重连；用户授权管这位用户同不同意用外卖、跑腿这类服务下单，每项服务各授权一次、走 `retail_authorize`，失效了回 consent_required，照返回重新授权，不用重连客户端。
+- 别把两种弄混：回 consent_required 时不让用户去重连客户端；连接失效时也不让用户去重新授权某项服务。
+
+## 10. 用户的记忆
 
 - 这条接入不带记忆；用户让你记住口味、忌口或过敏时，如实说这里记不住，请他下单时直接说

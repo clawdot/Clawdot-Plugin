@@ -3,7 +3,7 @@ name: local-life-errand
 description: 用户要叫跑腿（同城取件、送件）时用，还没连上任务接口也用（正文开头讲怎么先帮用户连上）。讲每一单怎么走、什么算同意下单、下单前改主意怎么回退、两单怎么确认、要退一单跑腿怎么办、查单和看骑手。触发：叫跑腿 / 帮我寄个 X / 帮我送个东西过去 / 帮我取个 X / 跑腿到哪了 / 骑手在哪 / 取消跑腿。
 description_zh: 登录就能用：帮你叫同城跑腿取件、送件，询价后挑运力，你点头才下单；能查进度、看骑手位置，也能取消。
 description_en: "Sign in and book a same-city errand run: set pickup and drop-off, compare carriers by quote, and the order is placed only after you confirm; track progress, see the rider, or cancel."
-version: 0.2.10
+version: 0.2.12
 author: ClawDot
 ---
 
@@ -39,6 +39,8 @@ author: ClawDot
 - 要用户付款时（下单之后，或查单时这单还没付）：客户端能显示图片，就把返回里 pay_qr_url 那张付款二维码图片显示给用户、让用户用手机扫码付；不能显示图片或它是空的，就把 pay_url 原样发给用户。
 
 - 用户要退一单跑腿：这单是在当前 task 里下的，就在这个 task 里调 `errand_fulfillment` · `pre_cancel`。不是的（新开的对话、别处下的单），新开一个 task，带上订单号 `order_id` 调 `errand_fulfillment` · `pre_cancel`，之后照返回往下走。被拒、说这单在另一个 task 里时，返回带着那个 task 的 `holder_task_id`，到那个 task 里办。
+- `pre_cancel` 只是预检：摆出违约金、可退金额和原订单金额，出一张取消确认页，单还没取消。把违约金和可退金额讲给用户，用户明确说「取消」之后，才用确认页那一项的 `ref` 当 `confirm_ref` 调 `errand_cancel_order` 真取消；这一步不可逆，`confirm_ref` 只能用一次。已付的单按「实付 − 违约金」原路退款。
+- `errand_cancel_order` 回「违约金变了」：没有取消，重新 `pre_cancel`，把新的违约金讲给用户、再等用户点头。回没取消成或结果不明：不要重调 `errand_cancel_order`，照返回的 `next_action` 先查单（`errand_fulfillment` · `status`），再决定要不要重新预检。
 
 - 用户问订单（「看看我之前的单」「上一单到哪了」），任何时候都能查，不用管 task 走到哪一步：在手头的 task 里（刚开的也行）调 `errand_fulfillment` · `list` 列最近的单，要看某一单就带它的 `order_id` 调 `status`（看骑手调 `rider`）。查单不会清掉已选的东西，查完接着原来那一步走。
 
@@ -69,6 +71,33 @@ author: ClawDot
 - 两单就说两单（「第一趟一单、第二趟一单，分开付」），不要说成一单，也不要只报一个合计让用户以为只付一次。
 - 金额只用确认页上的实付，不自己估。解释费用时按返回的商品原价、优惠、打包费、配送费逐项说明，折后商品额另标口径，不重复扣优惠。商品单价按对应商品行金额和实际数量核对；只有用户问含费用的均摊时才折算，写清总额与分摊数量，核对算式与结果一致，不能把均摊价说成商品单价。
 
-## 6. 用户的记忆
+## 6. 出错了怎么办
+
+- 被拒时返回里有 error 码和一句 message，多半还带 `next_action`：有 `next_action` 就照它走。message 是给你看的，不原样念给用户，用自己的话说清现在怎么了、接下来怎么办。按码办：
+
+| error 码 | 怎么回事 | 怎么跟用户说、能不能重试 |
+|---|---|---|
+| consent_required | 这位用户还没做、或者已经失效了下单用的授权 | 不是用户做错了什么：照返回走 `errand_authorize` 的 `start`，授权完用原来的参数再调一次 |
+| not_enabled | 这个接入还没开通这项服务 | 如实说这里暂时办不了这项服务；不引导用户授权，不重试 |
+| upstream_error | 服务方这次没办成，或者暂时不通 | 查询可以稍等再试一次，还不行就如实说暂时查不到，不编结果；下单、取消、退款这类提交，照 `next_action` 先查单再决定，不直接重调。message 说要在客户端里重新连接的，是连接失效了，请用户重新连接一次；说要联系平台的，是接入方的凭据失效了，请用户联系接入方 |
+| insufficient_balance | 接入方的积分不够，新的 task 开不了，已有的 task 照常能用 | 跟用户说现在暂时办不了，不反复重试 |
+| task_not_found | `task_id` 抄错了，或者不是这个用户的 | 从最近一次返回里逐字复制 `task_id` 再调；不换着 id 乱试 |
+| busy | 这个 task 上一个调用还没完 | 等一下，调 `get_task` 看它走到哪；不同时重复调 |
+| task_closed | 这个 task 已经办完或结束了，不能再改 | 照 `next_action` 新开 task（`create_task`）或另开一版（`fork_task`） |
+| step_out_of_order、ref_not_offered、invalid_argument、confirm_ref_invalid | 还没走到这一步、`ref` 不是这次摆出来的、参数不对、确认凭证过期或用过了 | 是你这边调错了，不用跟用户提：照 `next_action` 补上前面那一步，或者重新拉候选、重新出确认页 |
+| amount_over_limit、amount_unknown、cancel_fee_changed | 金额和确认时不一样了，或者算不出来；单没下、也没取消 | 重新出确认页，把新的金额讲给用户，等用户对新金额点头再提交 |
+| order_not_found | 用这个账号查不到这一单 | 先列出最近的单，跟用户核对单号 |
+| order_occupied | 这一单正在另一个 task 里办 | 返回带了那个 task 的 id，就到那个 task 里办 |
+
+- 提交（下单、取消、退款这类）回来 `next_action.type` 是 `external_reconciliation`：结果不明，不知道到底办成没有。跟用户说正在核对，照它去核对，不重新提交，免得重复下单或扣款。
+- 同一个错误连着出两次，就停下来如实告诉用户现在办不了，不要一直重试。
+
+### 连接失效
+
+- 这组工具靠客户端里的一条远程连接接到虾点。连接的授权过期或被撤销以后，工具会调不通，或者返回说要在客户端里重新连接（比如这个连接用的 agent 删掉了、换了密钥）。这时请用户打开客户端的「应用连接」（各客户端叫法不一，就是添加远程 MCP 连接的那个地方），找到虾点这条连接重新连接一次：会再打开连接页，登录开发者账号、选专用 agent，回到客户端就好了。
+- 连接授权和第一次下单前的用户授权不是一回事：连接授权管这个客户端能不能连上虾点，失效了到客户端的「应用连接」里重连；用户授权管这位用户同不同意用外卖、跑腿这类服务下单，每项服务各授权一次、走 `errand_authorize`，失效了回 consent_required，照返回重新授权，不用重连客户端。
+- 别把两种弄混：回 consent_required 时不让用户去重连客户端；连接失效时也不让用户去重新授权某项服务。
+
+## 7. 用户的记忆
 
 - 这条接入不带记忆；用户让你记住口味、忌口或过敏时，如实说这里记不住，请他下单时直接说
