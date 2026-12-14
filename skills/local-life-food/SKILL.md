@@ -3,7 +3,7 @@ name: local-life-food
 description: 用户要点外卖时用，还没连上任务接口也用（正文开头讲怎么先帮用户连上）。讲每一单怎么走、什么算同意下单、下单前改主意怎么回退、用户要另一家店的东西时是换店还是两单都要、两单怎么确认、地址默认哪个、搜店带不带关键词、规格怎么一句话确认、单点不送和起送怎么说。触发：点外卖 / 想吃 X / 来杯咖啡奶茶 / 饿了 / 随便来点 / 看看我的外卖单 / 记住我的口味、忌口、过敏 / 你记了我什么；已经加了购、用户又提到别家店时也要用。
 description_zh: 登录就能用：搜店、挑菜，规格一句话确认，按真实价格出确认页，你点头才下单；也能查外卖订单到哪了。
 description_en: "Sign in and order food delivery: search shops, pick dishes, confirm specs in one line, see the real price on a confirmation page, and the order is placed only after you confirm; track your food orders."
-version: 0.2.16
+version: 0.2.17
 author: ClawDot
 ---
 
@@ -65,7 +65,7 @@ author: ClawDot
 |---|---|
 | 明确换成 B | 在这个 task 里搜到 B 店、用 `food_browse` · `select` 选它，原店购物车由接口自动清空，不为清车再问一次确认，回复里说一声已换店、要重新选菜 |
 | B 的也要（两单） | 不动这个 task。用新的 `idempotency_key` 调 `create_task` 另开一个，地址从已存地址里选同一个。记好「哪家店 ↔ 哪个 `task_id`」，记不清就对各个 `task_id` 调 `get_task` |
-| 想换 B 又怕后悔（想比较着换） | 先对这个 task 调 `fork_task`（新的 `idempotency_key`），在新 task 里搜 B 店、选它；原 task 的购物车原样留着，用户最后要哪一版就在哪个 task 里下单 |
+| 想换 B 又怕后悔（想比较着换），或换个地址看看 | 不动这个 task，用新的 `idempotency_key` 调 `create_task` 新开一单，在新 task 里选地址、搜 B 店；原 task 的购物车原样留着，用户最后要哪一版就在哪个 task 里下单。不用 `fork_task`：换店、换地址都会清空购物车，复制过去白等 |
 | 只看看 B | 在原 task 里用 `food_browse` · `search` 搜店（不清任何东西）。候选在 `result.candidates`，`next_action` 仍指着购物车那一步，`summary` 写了购物车有几件、换店会清空。不选店，不开新 task。用户拍板后再按上面三行走 |
 | 回 A 的菜单 | `food_browse` · `menu`。**不要重选 A**：重选同一家店也会清空购物车 |
 | A 已经下了单，再要 B | 调 `create_task` 新开一个。不用 `fork_task`（它是照旧单再来一份） |

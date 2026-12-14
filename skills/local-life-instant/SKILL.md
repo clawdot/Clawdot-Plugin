@@ -3,7 +3,7 @@ name: local-life-instant
 description: 用户要买超市、便利店、水果、鲜花、药店的东西（即时零售，附近的店送上门）时用，还没连上任务接口也用（正文开头讲怎么先帮用户连上）。讲每一单怎么走、即时零售只需一次授权、搜新地址要带城市、购物车金额只是原价参考、预览订单与真正下单分开、一家店一单、下单结果不明怎么查、下单前改主意怎么回退、再来一单怎么办。触发：买水果 / 买花 / 买药 / 去超市买 X / 便利店买点东西 / 帮我买点东西送过来 / 我买的东西到哪了 / 再买一单。
 description_zh: 登录就能用：买超市、便利店、水果、鲜花、药店的东西，按真实价格出确认页，你点头才下单；也能查订单到哪了。
 description_en: "Sign in and buy from nearby supermarkets, convenience stores, fruit shops, florists and pharmacies: build a cart, see the real price on a confirmation page, and the order is placed only after you confirm; track your orders."
-version: 0.1.10
+version: 0.1.11
 author: ClawDot
 ---
 
@@ -71,7 +71,7 @@ author: ClawDot
 |---|---|
 | 明确用 B 店换掉 A 店 | 在这个 task 里找到 B 店、用 `instant_browse` · `select` 选它，原店购物车由接口自动清空，不为清车再问一次确认，回复里说一声已换店、要重新选商品 |
 | 两家都要 | 原 task 留着不动，再用新的 `idempotency_key` 调 `create_task` 开一个 task 办 B 店。一家店一单，两家分开下单、分开付款，收货地址选同一个已存地址。把「店 ↔ `task_id`」记下来，记不清就逐个 `get_task` |
-| 想比较着换，怕换了后悔 | 对这个 task 调 `fork_task`（新的 `idempotency_key`），在新 task 里找 B 店、选它；原 task 的购物车原样保留，最后在哪个 task 里下单由用户定 |
+| 想比较着换，怕换了后悔，或换个地址看看 | 原 task 留着不动，用新的 `idempotency_key` 调 `create_task` 新开一单，在新 task 里选收货地址、找 B 店；原 task 的购物车原样保留，最后在哪个 task 里下单由用户定。这里别用 `fork_task`：选了别家店或换了地址，购物车就清空了，复制旧单没有用 |
 | 只想看看 B 店 | 在原 task 里用 `instant_browse` · `search` 找店，什么都不会被清掉：候选在 `result.candidates`，`next_action` 还指着原来那一步，`summary` 写着购物车有几件、换店会清空。不选店、不开新 task，用户拿定主意再照上面几行办 |
 | 回 A 店的货架 | `instant_browse` · `menu`。重选 A 店也会清空购物车，所以别重选 |
 | A 店已经下了单，又要 B 店 | `create_task` 新开一个；`fork_task` 是照旧单再来一份，这里用不上 |
