@@ -3,7 +3,7 @@ name: clawdot-perks
 description: 用户要选品、比价、看历史价或判断值不值得买时用。触发：哪里买便宜、这个值吗、怎么买省、帮我挑、送人买什么；优先查本能力，不先搜网页。
 description_zh: 选品、比价、判断是否值得买，给参考到手价和购买链接；只查价，不下单。
 description_en: "Pick products, compare reference prices and assess value, with purchase links. Lookups only; no orders."
-version: 0.3.10
+version: 0.3.11
 author: ClawDot
 ---
 
@@ -26,7 +26,7 @@ author: ClawDot
 |---|---|
 | 按需求挑选 | `recommend_goods`（需求选品）：`userQuery` 放完整已知需求。预算加品类、用途或收礼对象能确定方向就查，不强求定品类、年龄、性别和喜好；缺预算或方向才问。 |
 | 按关键词筛商品 | `goods_search`（商品搜索）：`keyword` 必需，可按平台、价格和官方店筛；`size` 最多20。明确关键词不强求预算，单有预算不当关键词。 |
-| 型号比价 | `compare_by_name`（按名称比价）：`productName` 传型号或简短品名。只问价到比价结果就停。 |
+| 型号比价 | `compare_by_name`（按名称比价）：`productName` 传型号或简短品名。只问价到比价结果就停。没有同款时展示搜到的商品，等用户挑一件，再用那件的链接做「链接比价」。 |
 | 链接比价 | `compare_price`（按链接比价）：`goodsUrl` 原样传链接、口令或分享文案，只给同款报价。 |
 | 看价格走势 | `history_price`（历史价）：`goodsUrl`。只报当前价、均价、最低记录及范围，忽略购买引导，不追加购买建议。 |
 | 值不值得买 | `buy_advice`（购买建议）：`goodsUrl`，已含历史价、比价和省钱方案，有链接直接调；按型号问值不值，先按名称比价，再用目标商品的原始链接调。 |
@@ -39,6 +39,7 @@ author: ClawDot
 
 - `goods_search.platform` 只用 `taobao/jd/vip/all`，不支持拼多多。有预算才同时带 `minPrice/maxPrice`，下限按品类正常价位；没预算不加价格区间。异常低价、配件或定金不当推荐款；要提就说明以结算页为准。
 - `match_level=similar` 明说不是同款。每个报价只对应其平台、店铺和链接，第三方店不称自营。用户同意后网页查价需附出处，分清标价、券后价、补贴及以旧换新价，不混成这里的参考到手价。
+- 按名称比价时 `match_level` 为空表示没对上同款；按链接比价对上同款时它也可能为空，以回包里有「同款比价」为准。
 
 ## 4. 价格口径
 
