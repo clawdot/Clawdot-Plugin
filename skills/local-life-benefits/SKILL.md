@@ -3,7 +3,7 @@ name: local-life-benefits
 description: 用户要领免费优惠券（券包）时用，还没连上任务接口也用（正文开头讲怎么先帮用户连上）。讲每一单怎么走、领之前先在授权页自己完成、券发到授权那个号的外卖账号、一个用户一天领一次、发放约 30 秒后查结果、结果不明先查不重领、换券与重新预览怎么回退。触发：领券 / 领优惠券 / 领券包 / 有什么券可以领 / 今天还能领券吗 / 帮我把券领了 / 我领的券到账了吗 / 领的券在哪。
 description_zh: 登录就能用：先在授权页授权一次手机号，选一张券，券发到授权那个号的外卖账号；一个用户一天领一次，约 30 秒后能查发放结果。
 description_en: "Sign in, authorize once on the page with a phone number, pick a coupon and it is delivered to the food-delivery account of that number: one coupon per user per day, with the result ready to check about 30 seconds later."
-version: 0.1.0
+version: 0.1.1
 author: ClawDot
 ---
 

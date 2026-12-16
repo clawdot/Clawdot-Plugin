@@ -3,7 +3,7 @@ name: local-life-instant
 description: 用户要买超市、便利店、水果、鲜花、药店的东西（即时零售，附近的店送上门）时用，还没连上任务接口也用（正文开头讲怎么先帮用户连上）。讲每一单怎么走、即时零售只需一次授权、搜新地址要带城市、购物车金额只是原价参考、预览订单与真正下单分开、一家店一单、下单结果不明怎么查、下单前改主意怎么回退、再来一单怎么办。触发：买水果 / 买花 / 买药 / 去超市买 X / 便利店买点东西 / 帮我买点东西送过来 / 我买的东西到哪了 / 再买一单。
 description_zh: 登录就能用：买超市、便利店、水果、鲜花、药店的东西，按真实价格出确认页，你点头才下单；也能查订单到哪了。
 description_en: "Sign in and buy from nearby supermarkets, convenience stores, fruit shops, florists and pharmacies: build a cart, see the real price on a confirmation page, and the order is placed only after you confirm; track your orders."
-version: 0.1.11
+version: 0.1.12
 author: ClawDot
 ---
 
