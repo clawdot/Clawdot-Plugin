@@ -8,6 +8,7 @@
 
 | 想改什么 | 调哪个 | 会清掉 |
 |---|---|---|
-| 重新列券、看今天领没领过 | `benefits_coupon` · `list` | 不清 |
-| 选一张券、换一张券 | `benefits_coupon` · `select` | 确认页 |
+| 一次领完今天还能领的全部券 | `benefits_coupon` · `preview`（没选券时） | 确认页（重新发一张） |
+| 重新列券、看今天哪几张领过 | `benefits_coupon` · `list` | 不清 |
+| 只领一张、换一张券 | `benefits_coupon` · `select` | 确认页 |
 | 重新核对券名与打码手机号 | `benefits_coupon` · `preview` | 确认页（重新发一张） |
